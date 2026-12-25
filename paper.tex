@@ -1,0 +1,135 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,lmodern,xcolor}
+\definecolor{ink}{HTML}{12344A}
+\definecolor{sea}{HTML}{146A70}
+\usepackage[colorlinks=true,urlcolor=sea,citecolor=sea,linkcolor=ink,pdfauthor={dIHlHIb}]{hyperref}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{2pt}
+\setlength{\emergencystretch}{1.5em}
+\makeatletter
+\def\@oddhead{\vbox{\hbox to \textwidth{\small\color{sea}\running\hfil dIHlHIb}\vskip4pt\hrule height .3pt}}
+\makeatother
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\front}[2]{\thispagestyle{plain}\hypersetup{pdftitle={#1}}
+\noindent{\raggedright\color{ink}\LARGE\bfseries #1\par}\vspace{6pt}
+\noindent{\large GitHub user dIHlHIb\par}\vspace{8pt}
+\noindent{\color{sea}\rule{\linewidth}{.8pt}}\par
+\noindent\textbf{Abstract.} #2\par}
+\newcommand{\disclosure}{\paragraph{Authorship and review.}
+The proofs, programs and text were produced with heavy use of AI systems.
+Two independent reviews, both by AI systems, re-derived the proofs. The first also revised the text. No human expert or journal has reviewed this work.}
+\newcommand{\sect}[1]{\section*{\color{ink}#1}}
+\raggedbottom
+\newcommand{\running}{Uniform recovery from quantized measurements}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prb}{\mathbb P}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\begin{document}
+\front{Uniform recovery from phaseless bits and dithered scalar measurements}{Two signals on a real, effectively sparse unit sphere can have identical data even when separated up to sign. We prove lower bounds with a support logarithm and a dimension cutoff. One entropy estimate handles both a pair of thresholds and a whole translated grid. For the grid, the cost is per row regardless of the number of bins.}
+
+\sect{Prior results and question}
+Chen, Mazumdar and Yuan \cite[\S5]{cmy} ask whether the cube-root error rates for approximately sparse signals also admit matching lower bounds for one-bit phase retrieval and dithered multi-bit sensing. The relevant upper bounds are those of Chen and Yuan \cite[Theorem 2.2]{pr}, \cite[Theorem 9]{mb}.
+
+Erol \cite{er} uses the entropy of random sparse supports and studies one-bit designs with arbitrary thresholds or dither. Section 1.3 of version 5 also covers memoryless multi-bit quantizers with $\pm1$ rows, counted by comparator levels. The later symmetric collision theorem \cite[Theorem 1]{sid} already implies a basic multi-bit lower bound in a ball. Indeed take uniform dither $\tau_i$ on $[-\delta/2,\delta/2]$. Agreement of the signs of $\tau_i$ and $\tau_i\pm a_i\cdot z$ implies $|a_i\cdot z|\le|\tau_i|$. Almost surely the nearest boundary of $\delta\mathbb Z$ is at distance $|\tau_i|>0$. Thus $z/2$ and $-z/2$ yield identical grid bins with that dither in the parameter range of that theorem. Those points have zero separation modulo sign.
+
+Here we give sphere collisions with a support logarithm and exponentially small exceptional probability, and a fixed-design phaseless bound. We count all grid thresholds together by integrating a fractional moment. Both models use the same signed support experiment, translated along a sphere for fixed phaseless designs.
+
+\sect{Definitions}
+Use natural logarithms. Fix $n\ge6$, $2\le k\le n$ and $0<r\le 1/32$. Write
+\[
+ K=\{x\in\R^n:\norm{x}_2=1,\ \norm{x}_1\le\sqrt k\},\quad
+ D(x,y)=\min(\norm{x-y}_2,\norm{x+y}_2).
+\]
+A collision means identical observations at $x,y\in K$ with $D(x,y)\ge r/\sqrt2$.
+It forces worst-case error at least $r/(2\sqrt2)$ for every decoder in either Euclidean or sign-quotient distance, by the triangle inequality. Rows $a_i$ and thresholds are nonadaptive. The decoder may know the realized design, including all offsets. Put
+\[
+ B=\frac{\sum_{i=1}^m\norm{a_i}_2}{m\sqrt n},\quad N=n-3,\quad
+ d=\min\{N,\lfloor k/(256r^2)\rfloor\},\quad
+ \ell=\lfloor N/d\rfloor,\quad J=d\log(2\ell).
+\]
+The sphere lies inside the corresponding unit-ball class, so the lower bounds apply there too. For $L$ levels with $L\delta$ bounded below by a positive constant, the multi-bit cube-root term is at least a constant times $(k/(mL))^{1/3}$. The dimension cutoff still applies.
+
+\newpage
+\begin{theorem}
+Let $m\ge1$. With fixed binary tie conventions the following bounds hold.
+\begin{enumerate}
+\item For fixed rows with observations $\mathbf1\{|a_i\cdot x|\ge\tau\}$ at a common $\tau>0$, there is a collision if $mBr/\tau\le J/(2\cdot10^6)$.
+\item For independent standard Gaussian rows and any preassigned positive thresholds $\tau_i$, a phaseless collision occurs with probability at least $1-e^{-J/80}$ if $mr\le J/1000$. This also holds for ordinary signs of $a_i\cdot x$.
+\item For fixed rows observe $\lfloor(a_i\cdot x-\xi_i)/\delta\rfloor$ with $\delta>0$ and independent offsets uniform over one period. Any subsequent bin merging is allowed. If $mBr/\delta\le J/1000$, the same probability bound holds over the offsets. For independent random rows independent of the offsets, each with $\E\norm{a_i}_2\le\sqrt n$, replace $B$ by one for the joint probability.
+\end{enumerate}
+\end{theorem}
+
+\sect{How many bits must be revealed?}
+Take a base $b$ supported on the first three coordinates, of norm $R=\sqrt{1-r^2}$ with $b_1>0$ and $|b_2|,|b_3|\le1/16$. Among the other positions form $d$ disjoint blocks of size $\ell$. Independently per block choose a uniform position and an independent uniform sign. Set the chosen entry of $V$ to that sign times $r/\sqrt d$, all others to zero. Thus
+\[
+ \norm{b+V}_2=1,\qquad
+ \norm{b+V}_1\le1+1/8+r\sqrt d\le1+1/8+\sqrt k/16\le\sqrt k .
+\]
+Two of the $q^d$ words, $q=2\ell$, differing in at least $d/4$ blocks have squared distance at least $(d/4)(2r^2/d)=r^2/2$. Their sum has norm at least $2R$.
+
+Fix the base and design, including offsets. In the absence of a collision, each output fiber lies in a word ball of radius $d/4$ about any of its members. Give the central letter mass $3/4$ at each coordinate and each other letter mass $1/(4(q-1))$. Every word in the ball has product mass at least $\exp(-d[h(1/4)+\frac14\log(q-1)])$, with $h$ binary entropy in nats. The exponent in absolute value is at most $0.9J$ by $2^{22}\le3^{15}$ for $q=2$ and $h\le\log2$ for $q\ge4$.
+
+Each output therefore has probability at most $e^{-J/10}$ under the uniform words. Joint entropy is at least $J/10$. By subadditivity, with $H_i$ the entropy of row $i$ over those words, absence of collisions requires
+\begin{equation}
+ \sum_i H_i\ge J/10\qquad\text{for every admissible common base.}\label{info}
+\end{equation}
+
+\newpage
+\sect{One row and any number of bins}
+Put $z=a\cdot b$ and $U=a\cdot V$. With $P$ projection onto the $d\ell$ used positions, independence and sign symmetry give
+\[
+ \E U=0,\qquad \sigma^2=\E U^2=\frac{r^2\norm{Pa}_2^2}{d\ell},\qquad
+ \sigma\le 2r\norm a_2/\sqrt n ,
+\]
+since $d\ell\ge N/2\ge n/4$. Define $w_\sigma(t)=\min(1,(\sigma/|t|)^{3/2})$ away from zero and $w_\sigma(0)=1$. Its integral over the line is $2\sigma+4\sigma=6\sigma$, also valid for $\sigma=0$.
+
+For interval bins separated by thresholds $T$, let $p_j$ be their probabilities at $z+U$. Only finitely many are positive. For the entropy $H$ after any merging,
+\begin{equation}
+ \exp(H/4)\le\sum_{j:p_j>0}p_j^{3/4}
+ \le1+\sum_{t\in T} w_\sigma(z-t).\label{kernel}
+\end{equation}
+Indeed merging cannot increase entropy. Apply Jensen to the exponential of one quarter of the surprise $-\log p_j$. Charge at most one for the bin containing $z$. Assign every other occupied bin its boundary nearest $z$. These boundaries are distinct, including when $z$ lies on a boundary assigned to a neighboring bin. Reaching the bin requires $|U|\ge|z-t|$. The second moment bound raised to power $3/4$ gives \eqref{kernel}. In particular the two outer intervals at $\pm\tau$ may be merged.
+
+\sect{Independent offsets or Gaussian rows}
+Fix $b=Re_1$. Averaging the right side of \eqref{kernel} over a period of $\xi_i+\delta\mathbb Z$ integrates the kernel once on the line, divided by $\delta$. Thus $\E\exp(H_i/4)\le1+6\sigma_i/\delta$. The $H_i$ are functions of separate offsets, since the words have already been averaged out. Independence of the output symbols is unnecessary. Markov's inequality and $1+u\le e^u$ now give
+\[
+ \Prb\left\{\sum_i H_i\ge J/10\right\}
+ \le \exp(-J/40+12mBr/\delta).
+\]
+For random rows average the one-row estimate before multiplying, using $\E\sigma_i\le2r$. In both cases the exponent is at most $-J/40+12J/1000\le-J/80$. Both claims in part 3 follow by \eqref{info}.
+
+For Gaussian rows condition on $Pa_i$. The independent projection $a_i\cdot b$ has normal density bounded by one since its standard deviation is $R$. Integrating the two kernels gives a conditional bound $1+12\sigma_i$. Here $\E\sigma_i\le r$ by the exact second moment. The same calculation gives $\exp(-J/40+12mr)$, proving part 2. Ordinary signs use just one threshold at zero.
+
+\newpage
+\sect{One base for all fixed rows}
+Draw $b$ uniformly by surface area on the cap of chord radius $1/16$ around $Re_1$ on the radius-$R$ two-sphere. It satisfies the coordinate bounds. By spherical band area the cap has fraction $1/(1024R^2)$ of the sphere. If the norm $u$ of the first three row coordinates is at least $\tau/2$, then $a\cdot b$ has density bounded by
+\[
+ \frac{1024R^2}{2Ru}=\frac{512R}{u}\le\frac{1024}{\tau},
+\]
+because before conditioning the projection is uniform on $[-Ru,Ru]$. Thus the two kernels have expected sum at most $12288\sigma/\tau$. For $u<\tau/2$ both gaps exceed $\tau/2$ and $\min(1,v^{3/2})\le v$ gives the smaller bound $4\sigma/\tau$.
+
+Since $H\le4(e^{H/4}-1)$, the expected sum in \eqref{info} is at most $98304mBr/\tau$. Under part 1 this is strictly less than $J/10$. Some \emph{common} base violates \eqref{info}, proving deterministic existence.
+
+\sect{Rates and limits}
+For $a=\min(n,k/r^2)$ one has $a/512\le d\le a$ and $\max(2,n/(2d))\le2\ell\le2n/d$. Thus $J$ is within absolute factors of $a\log(en/a)$. When $n\ge k/r^2$, the row obstruction in parts 2 and 3 scales as $k r^{-3}\log(enr^2/k)$ times respectively $1$ and $\delta$ for normalized designs. Dropping the log and taking $r$ a sufficiently small multiple of the following minimum gives error at least a constant times
+\[
+ \min\{1,(\lambda k/m)^{1/3},\lambda n/m\},
+ \qquad \lambda=1\text{ or }\delta
+\]
+with the theorem's probability at that $r$. Part 1 has the analogous scale for fixed $\tau$ and bounded $B$.
+
+In the cited upper bounds the squared Gaussian width is $O(k\log(2n))$ by duality. Log covering numbers at scale $v\le1$ are $O(k\log(2n)/v^2)$ by averaging $O(k/v^2)$ independent samples in $\{0,\pm\sqrt k\,e_j\}$ with the target mean. The mean squared error is at most $k$ divided by the sample count. Moving centers into the set costs at most a factor two in radius. This compares the cube-root powers only where the stated resolution and dynamic range hypotheses apply. We make no claim for adaptive rows, optimal logarithms, $k=1$ or arbitrary designs at zero threshold.
+\disclosure
+\begingroup\small
+\begin{thebibliography}{5}
+\bibitem{cmy} J. Chen, A. Mazumdar and M. Yuan. \href{https://arxiv.org/abs/2607.06750}{Near-Optimal Lower Bounds on One-Bit Compressed Sensing of Approximately Sparse Signals}. 2026.
+\bibitem{pr} J. Chen and M. Yuan. \href{https://arxiv.org/abs/2405.04733}{One-Bit Phase Retrieval: Optimal Rates and Efficient Algorithms}.
+\bibitem{mb} J. Chen and M. Yuan. \href{https://arxiv.org/abs/2407.04951}{Optimal Quantized Compressed Sensing via Projected Gradient Descent}.
+\bibitem{er} U. Erol. \href{https://doi.org/10.5281/zenodo.25399388}{Structured sign matrices cannot beat random designs in one-bit compressed sensing}. Version 5, 2026.
+\bibitem{sid} U. Erol. \href{https://doi.org/10.5281/zenodo.25410597}{Removing the factor $\sqrt{\log m}$ from lower bounds for one-bit compressed sensing}. 2026.
+\end{thebibliography}\endgroup
+\end{document}
