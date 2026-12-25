@@ -6,6 +6,10 @@ GitHub user dIHlHIb
 
 Let 2 ≤ k ≤ n, 0 < r ≤ 1/32 and n ≥ k/r². Consider real unit vectors with ℓ₁ norm at most √k. Put M = k r⁻³ log(e n r²/k). With independent standard Gaussian rows, positive phaseless thresholds fixed in advance and fixed tie conventions, m ≤ cM rows give a collision with probability at least 1 − exp(−J/80), where c > 0 is an absolute constant and J is defined in the paper. That is, two such vectors x and y give identical data with min(‖x−y‖₂, ‖x+y‖₂) ≥ r/√2. For fixed rows of average Euclidean norm at most √n and a grid of step δ > 0 with independent offsets uniform over one period, the same probability bound holds over the offsets when m ≤ cδM, even with infinitely many bins. Theorem 1 also gives the dimension cutoff and a deterministic bound for fixed rows at a common positive phaseless threshold.
 
+## Lean checks
+
+Theorem 1 is **not** proved in Lean. The real embedding, integral estimates and probability conclusions remain outside. Lean 4.19.0 with Std proves the signed-word ball and fiber bounds and the integer form of the row-entropy obstruction (1) for every block count and positive width. It proves the exact second moment for integer block coefficients, the rational cutoff arithmetic and the final constant comparisons. Run `sh check.sh` for the proofs and three negative tests. [Scope and theorem names](STATUS.md)
+
 ## Reproduce the finite checks
 
 Run from this directory with Python 3.8 or later and its standard library.
