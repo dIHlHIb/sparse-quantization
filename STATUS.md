@@ -14,8 +14,42 @@ Theorem 1 is **not** proved in Lean. The table lists the steps that are. The fin
 | Floors defining d and width, used positions between n/4 and n−3 for rational k, r | PROVED | `cutoff` |
 | Integer comparisons of the final exponent and deterministic budget constants | PROVED | `randomExponent`, `fixedBudget` |
 | Phaseless and translated grid observations | PROVED in part | `phase`, `grid`, `ties`, `exampleLow`, `exampleSeparated` include exact integer tests of both threshold conventions and Euclidean floor with positive step |
-| Real embedding, sphere and sign-quotient estimates, decoding error | NOT covered | No Lean result |
-| Equation (2), integration, cap and Gaussian estimates, probabilities, rates and comparisons | NOT covered | No Lean result |
+| Single-base coordinate embedding and sign separation | PROVED under scalar and scale hypotheses | `embeddedCollision` |
+| Failure probability from row moments | CONDITIONAL | `collisionTail` |
+| Equation (2), kernel integral, cap and Gaussian estimates, sample scales and decoding error | NOT covered | Paper arguments |
+
+### Scope of the two additional theorems
+
+The statements `EmbeddingStatement` and `TailStatement` occur before their
+proofs in [Main.lean](lean/Main.lean). The first takes the algebra and
+order rules in `ScalarLaws` as hypotheses, with the usual absolute value
+over the reals as the intended interpretation. For the random models put
+b = √(1−r²), a = r/√d, K = √k, s = K/16. Supply the elementary conditions
+in `Scale`, including r² ≤ b², d r² ≤ s², 1+s ≤ K and space for d blocks of width w
+plus one coordinate. The construction puts b first and pads unused
+coordinates with zero at the end. The block locations are fixed before
+choosing the word. The proof computes the squared distance of the full
+lists as a² times `square`. It proves both signs have squared distance
+at least r²/2. No distributional assumption enters this step.
+
+For the second result use nonnegative real values for P. The elementary
+order and power laws in `NonnegativeLaws` are hypotheses. With N words,
+`RowRoot` specifies Z by Z^(40N) Dᵢ^10 = (N^10)^N where Dᵢ is the
+single-row multiplicity product. Thus Z = exp(Hᵢ/4). Likewise the
+positive A satisfies (A²)^(40N) = N^N, so A = exp(J/80).
+Lean multiplies the root equations, proves that failure forces the
+product of the Z values to be at least A², and proves the Markov step
+giving Pr(failure) A ≤ 1. The logarithmic interpretations and existence
+of these roots are external.
+
+The outside integration facts are monotonicity and the integral of a
+scaled indicator, with measurability and integrability to be justified
+for the design, and expectation factorization from independence.
+The model-specific hypotheses are E Zᵢ ≤ Bᵢ and ∏ Bᵢ ≤ A. Deriving them
+requires the paper's bin entropy and integral estimates, the distribution
+of the offsets or Gaussian projections, and the exponential budget
+comparison. The generic result alone gives no unconditional probability
+bound for either distribution.
 
 In the code, collision means equal data and at least d/4 changed blocks. A letter 2i or 2i+1 chooses a negative or positive entry at position i. `square` sums 0, 4 or 2 per block for equal letters, opposite signs at one position or different positions. Its physical scale is r²/d. The example with low information has n = 6, k = 2, r = 1/32 and two constant observations on eight words. A separate one-block grid distinguishes all four letters.
 

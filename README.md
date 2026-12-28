@@ -8,7 +8,24 @@ Let 2 ≤ k ≤ n, 0 < r ≤ 1/32 and n ≥ k/r². Consider real unit vectors wi
 
 ## Lean checks
 
-Theorem 1 is **not** proved in Lean. The real embedding, integral estimates and probability conclusions remain outside. Lean 4.19.0 with Std proves the signed-word ball and fiber bounds and the integer form of the row-entropy obstruction (1) for every block count and positive width. It proves the exact second moment for integer block coefficients, the rational cutoff arithmetic and the final constant comparisons. Run `sh check.sh` for the proofs and three negative tests. [Scope and theorem names](STATUS.md)
+Run `sh check.sh` with Lean 4.19.0 and Std for the proofs and three
+negative tests. [Scope and theorem names](STATUS.md)
+
+The finite proofs cover word balls, fibers, the integer form of the
+entropy obstruction, integer second moments and cutoff arithmetic.
+`Words.embeddedCollision` constructs coordinate vectors for the single
+fixed base used in the random models. It proves unit norm, the ℓ₁
+budget, identical observations and separation in both signs under the
+low-information condition. It is parametric in elementary scalar laws
+satisfied by the reals and takes explicit scale conditions.
+
+`Words.collisionTail` proves the conditional probability step. Given
+the one-row exponential moment bounds, their product budget, expectation
+factorization and the stated integral laws, the probability of no such
+collision is at most exp(−J/80). Theorem 1 is **not** proved in Lean. Lean does
+not derive those moment bounds for Gaussians or dithers, the product
+budget from the sample scales, or the fixed-design cap argument.
+The additions are AI-generated with no human review.
 
 ## Reproduce the finite checks
 

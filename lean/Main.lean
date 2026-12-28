@@ -706,4 +706,511 @@ theorem multiplicity_one (q d : Nat) (x : Word) (hx : x ∈ words q d) :
 #print axioms exampleLow
 #print axioms exampleSeparated
 #print axioms multiplicity_one
+
+/-! A coordinate realization for the fixed base in the two random models.
+The hypotheses are elementary scalar laws, so the statement works over
+the reals without requiring a particular construction of the reals. -/
+section Geometry
+variable {F : Type} [Zero F] [OfNat F 1] [Add F] [Neg F] [Mul F] [LE F]
+
+def sqr (x : F) := x*x
+
+structure ScalarLaws (abs : F → F) : Prop where
+  assoc : ∀ x y z : F, x + y + z = x + (y + z)
+  comm : ∀ x y : F, x + y = y + x
+  addZero : ∀ x : F, x + 0 = x
+  cancel : ∀ x : F, x + -x = 0
+  negNeg : ∀ x : F, - -x = x
+  negZero : -(0 : F) = 0
+  mulZero : ∀ x : F, x*0 = 0
+  mulComm : ∀ x y : F, x*y = y*x
+  distr : ∀ x y z : F, x*(y+z) = x*y + x*z
+  negSq : ∀ x : F, sqr (-x) = sqr x
+  unitSq : sqr (1 : F) = 1
+  sqPos : ∀ x : F, 0 ≤ sqr x
+  sqRootOrder : ∀ x y : F, 0 ≤ y → sqr x ≤ sqr y → x ≤ y
+  absPos : ∀ x : F, 0 ≤ x → abs x = x
+  absNeg : ∀ x : F, abs (-x) = abs x
+  refl : ∀ x : F, x ≤ x
+  trans : ∀ {x y z : F}, x ≤ y → y ≤ z → x ≤ z
+  addLe : ∀ {x y z t : F}, x ≤ y → z ≤ t → x+z ≤ y+t
+
+def copies (x : F) : Nat → F
+  | 0 => 0
+  | i+1 => x + copies x i
+
+def letter (a : F) (w j : Nat) : List F :=
+  (List.range w).map fun i => if i = j/2 then (if j%2 = 0 then -a else a) else 0
+
+def tailVec (a : F) (w : Nat) (x : Word) := x.flatMap (letter a w)
+def embed (n w : Nat) (b a : F) (x : Word) :=
+  b :: (tailVec a w x ++ List.replicate (n-1-x.length*w) 0)
+
+def normSum (f : F → F) (v : List F) := (v.map f).sum
+def pairSum (f : F → F → F) (u v : List F) := (List.zipWith f u v).sum
+def minusSq (x y : F) := sqr (x + -y)
+def plusSq (x y : F) := sqr (x + y)
+def signal (abs : F → F) (n : Nat) (K : F) (v : List F) :=
+  v.length = n ∧ normSum sqr v = 1 ∧ normSum abs v ≤ K
+
+def separatedData (abs : F → F) (n : Nat) (K r : F) (obs : List (List F → Int)) :=
+  ∃ u v, signal abs n K u ∧ signal abs n K v ∧
+    obs.map (fun f => f u) = obs.map (fun f => f v) ∧
+    sqr r ≤ copies (pairSum minusSq u v) 2 ∧
+    sqr r ≤ copies (pairSum plusSq u v) 2
+
+-- b = sqrt(1-r²), a = r/sqrt(d), K = sqrt k, s = K/16.
+-- The radius condition d r² ≤ s² is the unrounded part of the cutoff.
+structure Scale (n d w : Nat) (b a K r s : F) : Prop where
+  width : 0 < w
+  fits : 1 + d*w ≤ n
+  base : 0 ≤ b
+  amp : 0 ≤ a
+  slack : 0 ≤ s
+  unit : sqr b + sqr r = 1
+  large : sqr r ≤ sqr b
+  radius : copies (sqr a) d = sqr r
+  cutoff : copies (sqr r) d ≤ sqr s
+  budget : 1+s ≤ K
+
+def observations (n w : Nat) (b a : F) (obs : List (List F → Int)) : List Row :=
+  obs.map fun f x => f (embed n w b a x)
+
+def Low (d w : Nat) (rs : List Row) :=
+  let ws := words (2*w) d
+  let N := ws.length
+  ((N^rs.length)^10)^N < (denominator ws rs)^10 * N^N
+
+def EmbeddingStatement (abs : F → F) : Prop :=
+  ScalarLaws abs → ∀ (n d w : Nat) (b a K r s : F), Scale n d w b a K r s →
+    ∀ obs : List (List F → Int), 0 < obs.length →
+    Low d w (observations n w b a obs) → separatedData abs n K r obs
+
+variable {abs : F → F} (H : ScalarLaws abs)
+include H
+
+private theorem zeroPlus (x : F) : 0 + x = x := by rw [H.comm,H.addZero]
+private theorem sqZero : sqr (0 : F) = 0 := H.mulZero _
+private theorem cross (x y z : F) : x+(y+z) = y+(x+z) := by
+  rw [← H.assoc, H.comm x y, H.assoc]
+private theorem addCopies (x : F) (p q : Nat) :
+    copies x (p+q) = copies x p + copies x q := by
+  induction p with
+  | zero => rw [Nat.zero_add,copies,zeroPlus H]
+  | succ p ih => rw [Nat.succ_add,copies,ih,copies,H.assoc]
+private theorem mulCopies (x y : F) (p : Nat) :
+    x * copies y p = copies (x*y) p := by
+  induction p with
+  | zero => exact H.mulZero _
+  | succ p ih => rw [copies,H.distr,ih,copies]
+private theorem twiceSq (x : F) : sqr (x+x) = copies (sqr x) 4 := by
+  unfold sqr
+  rw [H.distr,H.mulComm (x+x) x,H.distr]
+  simp only [copies,H.addZero,H.assoc]
+
+private theorem listSum (x y : List F) : (x++y).sum = x.sum + y.sum := by
+  induction x <;> simp_all only [List.nil_append,List.sum_nil,zeroPlus H,
+    List.cons_append,List.sum_cons,H.assoc]
+private theorem splitSum (x : List Nat) (f g : Nat → F) :
+    (x.map (fun i => f i + g i)).sum = (x.map f).sum + (x.map g).sum := by
+  induction x with
+  | nil => exact (H.addZero _).symm
+  | cons i x ih =>
+    simp only [List.map_cons,List.sum_cons,ih,H.assoc]
+    rw [cross H (g i)]
+private theorem spike (w j : Nat) (a : F) :
+    ((List.range w).map (fun i => if i=j then a else 0)).sum = if j<w then a else 0 := by
+  induction w with
+  | zero => simp
+  | succ w ih =>
+    rw [List.range_succ,List.map_append,listSum H,ih]
+    simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,H.addZero]
+    by_cases h : w=j
+    · subst w; simp [zeroPlus H]
+    · simp only [if_neg h,H.addZero, show j < w+1 ↔ j<w by omega]
+
+private theorem letterWeight (a : F) (w j : Nat) (hj : j < 2*w)
+    (f : F → F) (hz : f 0 = 0) (hn : f (-a) = f a) :
+    normSum f (letter a w j) = f a := by
+  unfold normSum letter
+  simp only [List.map_map, Function.comp_def, apply_ite f, hz, hn, spike H,
+    if_pos (show j/2<w by omega),ite_self]
+
+private theorem letterDiff (a : F) (w j k : Nat) (hj : j < 2*w) (hk : k < 2*w) :
+    pairSum minusSq (letter a w j) (letter a w k) =
+      copies (sqr a) (if j=k then 0 else if j/2=k/2 then 4 else 2) := by
+  let u := if j%2=0 then -a else a
+  let v := if k%2=0 then -a else a
+  have ju : sqr u = sqr a := by unfold u; split <;> simp [H.negSq]
+  have kv : sqr v = sqr a := by unfold v; split <;> simp [H.negSq]
+  unfold pairSum letter
+  rw [List.zipWith_map, List.zipWith_self]
+  change ((List.range w).map (fun i =>
+    minusSq (if i=j/2 then u else 0) (if i=k/2 then v else 0))).sum = _
+  have jw : j/2 < w := by omega
+  have kw : k/2 < w := by omega
+  by_cases h : j/2=k/2
+  · have p (i : Nat) : minusSq (if i=j/2 then u else 0) (if i=k/2 then v else 0) =
+        if i=j/2 then minusSq u v else 0 := by
+      rw [← h]; split <;> simp [minusSq,H.cancel,sqZero H]
+    simp only [p,spike H,if_pos jw,if_pos h]
+    by_cases he : j=k
+    · subst k; simp [u,v,minusSq,H.cancel,sqZero H,copies]
+    rw [if_neg he]
+    have uv : -v = u := by
+      unfold v u
+      split <;> split <;> first | omega | exact H.negNeg _ | rfl
+    rw [minusSq,uv,twiceSq H,ju]
+  · have p (i : Nat) : minusSq (if i=j/2 then u else 0) (if i=k/2 then v else 0) =
+        (if i=j/2 then sqr a else 0) + (if i=k/2 then sqr a else 0) := by
+      by_cases hi : i=j/2
+      · simp [hi, h, minusSq, H.negZero,H.addZero,ju]
+      · by_cases hk' : i=k/2
+        · rw [if_neg hi,if_neg hi,if_pos hk',if_pos hk']
+          simp [minusSq,zeroPlus H,H.negSq,kv]
+        · simp [hi,hk',minusSq,zeroPlus H,H.negZero,sqZero H]
+    simp only [p, splitSum H, spike H, if_pos jw, if_pos kw, if_neg h,
+      if_neg (show j ≠ k by omega),copies,H.addZero]
+
+omit H [OfNat F 1] [Mul F] [LE F] [Zero F] [Neg F] in
+private theorem addEq {a b c d : F} (h : a = b) (k : c = d) : a+c = b+d := by rw [h,k]
+
+private theorem tailWeight (a : F) (w : Nat) (x : Word) (hx : ∀ j ∈ x, j < 2*w)
+    (f : F → F) (hz : f 0 = 0) (hn : f (-a) = f a) :
+    normSum f (tailVec a w x) = copies (f a) x.length := by
+  induction x with
+  | nil => rfl
+  | cons j x ih =>
+    simp only [tailVec,List.flatMap_cons,normSum,List.map_append,listSum H]
+    rw [List.length_cons,copies]
+    exact addEq (letterWeight H _ _ _ (hx j List.mem_cons_self) _ hz hn)
+      (ih (fun i hi => hx i (List.mem_cons_of_mem _ hi)))
+
+private theorem tailDiff (a : F) (w : Nat) (x y : Word) (len : x.length = y.length)
+    (hx : ∀ j ∈ x, j < 2*w) (hy : ∀ j ∈ y, j < 2*w) :
+    pairSum minusSq (tailVec a w x) (tailVec a w y) = copies (sqr a) (square x y) := by
+  induction x generalizing y with
+  | nil => cases y <;> simp_all only [List.length_cons,List.length_nil,Nat.zero_ne_add_one] <;> rfl
+  | cons i x ih =>
+    cases y with
+    | nil => simp at len
+    | cons j y =>
+      have h : (letter a w i).length = (letter a w j).length := by simp [letter]
+      simp only [tailVec,List.flatMap_cons,pairSum,List.zipWith_append h,listSum H,
+        square,addCopies H]
+      exact addEq (letterDiff H _ _ _ _ (hx i List.mem_cons_self)
+        (hy j List.mem_cons_self)) (ih y (by simpa using len)
+          (fun u hu => hx u (List.mem_cons_of_mem _ hu))
+          (fun u hu => hy u (List.mem_cons_of_mem _ hu)))
+
+private theorem zeros (f : F → F) (hz : f 0 = 0) (p : Nat) :
+    ((List.replicate p (0 : F)).map f).sum = 0 := by
+  induction p with
+  | zero => rfl
+  | succ p ih => rw [List.replicate_succ,List.map_cons,List.sum_cons,ih,hz,H.addZero]
+
+private theorem fullWeight (a b : F) (n w : Nat) (x : Word) (hx : ∀ j ∈ x, j < 2*w)
+    (f : F → F) (hz : f 0 = 0) (hn : f (-a) = f a) :
+    normSum f (embed n w b a x) = f b + copies (f a) x.length := by
+  simp only [embed,normSum,List.map_cons,List.sum_cons,List.map_append,listSum H,
+    zeros H f hz,H.addZero]
+  rw [← tailWeight H a w x hx f hz hn]
+  rfl
+
+omit H [OfNat F 1] [Mul F] [LE F] [Add F] in
+private theorem tailLen (a : F) (w : Nat) (x : Word) :
+    (tailVec a w x).length = x.length * w := by
+  induction x with
+  | nil => simp [tailVec]
+  | cons i x ih =>
+    rw [tailVec,List.flatMap_cons,List.length_append,← tailVec,ih]
+    simp [letter,Nat.succ_mul,Nat.add_comm]
+
+private theorem monotoneCopies (x : F) (hx : 0 ≤ x) {i j : Nat} (h : i ≤ j) :
+    copies x i ≤ copies x j := by
+  induction j with
+  | zero => have : i = 0 := by omega
+            subst i; exact H.refl _
+  | succ j ih =>
+    by_cases hi : i = j+1
+    · subst i; exact H.refl _
+    have g := H.addLe hx (ih (by omega))
+    rw [zeroPlus H] at g
+    exact g
+
+private theorem sumPos (xs ys : List F) : 0 ≤ pairSum plusSq xs ys := by
+  induction xs generalizing ys with
+  | nil => exact H.refl _
+  | cons x xs ih =>
+    cases ys with
+    | nil => exact H.refl _
+    | cons y ys =>
+      have g := H.addLe (H.sqPos (x+y)) (ih ys)
+      rw [H.addZero] at g
+      exact g
+
+variable {n d w : Nat} {b a K r s : F}
+private theorem inClass (hs : Scale n d w b a K r s) (x : Word)
+    (hx : x ∈ words (2*w) d) : signal abs n K (embed n w b a x) := by
+  obtain ⟨len,letters⟩ := (word_spec _ _ _).mp hx
+  refine ⟨?_,?_,?_⟩
+  · simp only [embed,List.length_cons,List.length_append,tailLen,List.length_replicate,len]
+    have := hs.fits
+    omega
+  · rw [fullWeight H _ _ _ _ _ letters _ (sqZero H) (H.negSq _),len,hs.radius,hs.unit]
+  · have h1 : (0 : F) ≤ 1 := by simpa only [H.unitSq] using H.sqPos 1
+    have hb : b ≤ 1 := by
+      apply H.sqRootOrder _ _ h1
+      have e := H.addLe (H.refl (sqr b)) (H.sqPos r)
+      rwa [H.addZero,hs.unit,← H.unitSq] at e
+    have ha : copies a d ≤ s := by
+      apply H.sqRootOrder _ _ hs.slack
+      rw [sqr,mulCopies H,H.mulComm (copies a d),mulCopies H]
+      change copies (copies (sqr a) d) d ≤ _
+      rw [hs.radius]
+      exact hs.cutoff
+    rw [fullWeight H _ _ _ _ _ letters _ (H.absPos 0 (H.refl _)) (H.absNeg _),
+      len,H.absPos b hs.base,H.absPos a hs.amp]
+    exact H.trans (H.addLe hb ha) hs.budget
+
+private theorem distances (hs : Scale n d w b a K r s) (x y : Word)
+    (hx : x ∈ words (2*w) d) (hy : y ∈ words (2*w) d) (diff : d ≤ 2*square x y) :
+    let u := embed n w b a x
+    let v := embed n w b a y
+    sqr r ≤ copies (pairSum minusSq u v) 2 ∧ sqr r ≤ copies (pairSum plusSq u v) 2 := by
+  obtain ⟨xl,xx⟩ := (word_spec _ _ _).mp hx
+  obtain ⟨yl,yy⟩ := (word_spec _ _ _).mp hy
+  have len : (tailVec a w x).length = (tailVec a w y).length := by simp [tailLen,xl,yl]
+  dsimp only [embed]
+  constructor
+  · simp only [pairSum,List.zipWith_cons_cons,List.sum_cons,List.zipWith_append len,
+      listSum H,xl,yl,List.zipWith_self]
+    have hz : minusSq (0 : F) 0 = 0 := by rw [minusSq,H.cancel,sqZero H]
+    rw [zeros H (fun x => minusSq x x) hz,H.addZero,minusSq,H.cancel,sqZero H,zeroPlus H]
+    change sqr r ≤ copies (pairSum minusSq _ _) 2
+    rw [tailDiff H a w x y (xl.trans yl.symm) xx yy,← hs.radius]
+    simp only [copies,H.addZero,← addCopies H]
+    exact monotoneCopies H _ (H.sqPos _) (by omega)
+  · have base : sqr r ≤ plusSq b b := by
+      rw [plusSq,twiceSq H]
+      have g := monotoneCopies H _ (H.sqPos b) (show 1 ≤ 4 by decide)
+      simp only [copies,H.addZero] at g ⊢
+      exact H.trans hs.large g
+    have sep (u v : List F) : sqr r ≤ copies (pairSum plusSq (b::u) (b::v)) 2 := by
+      have h := H.addLe base (sumPos H u v)
+      rw [H.addZero] at h
+      have e : sqr r ≤ pairSum plusSq (b::u) (b::v) := h
+      have z := H.addLe e (sumPos H (b::u) (b::v))
+      simpa only [copies,H.addZero] using z
+    exact sep _ _
+
+omit H in
+theorem embeddedCollision (magnitude : F → F) : EmbeddingStatement magnitude := by
+  intro laws n d w b a K r s hs obs hm low
+  obtain ⟨x,hx,y,hy,e,dist⟩ := collision_of_low_information d w hs.width
+    (observations n w b a obs) (by simpa [observations] using hm) low
+  refine ⟨_,_,inClass laws hs x hx,inClass laws hs y hy,?_,distances laws hs x y hx hy dist⟩
+  simpa only [output,observations,List.map_map,Function.comp_def] using e
+
+#print axioms embeddedCollision
+end Geometry
+
+/-! Conditional tail theorem. P models nonnegative reals. Root equations
+express the one-row exponential of entropy and the desired tail factor,
+avoiding any logarithm facts about zero probabilities. -/
+section Tail
+variable {P : Type} [Zero P] [OfNat P 1] [Mul P] [LE P]
+variable {F : Type} [Zero F] [OfNat F 1] [Add F] [Neg F] [Mul F] [LE F]
+variable {Ω : Type}
+
+def powerP (x : P) : Nat → P
+  | 0 => 1
+  | n+1 => powerP x n * x
+
+def prodP {α : Type} (f : α → P) : List α → P
+  | [] => 1
+  | x::xs => f x * prodP f xs
+
+structure NonnegativeLaws (cast : Nat → P) : Prop where
+  one : ∀ x : P, x*1 = x
+  assoc : ∀ x y z : P, x*y*z = x*(y*z)
+  comm : ∀ x y : P, x*y = y*x
+  refl : ∀ x : P, x ≤ x
+  trans : ∀ {x y z : P}, x ≤ y → y ≤ z → x ≤ z
+  least : ∀ x : P, 0 ≤ x
+  mul : ∀ {x y u v : P}, x ≤ y → u ≤ v → x*u ≤ y*v
+  cancel : ∀ {x y z : P}, z ≠ 0 → x*z ≤ y*z → x ≤ y
+  root : ∀ {x y : P} {k}, 0 < k → powerP x k ≤ powerP y k → x ≤ y
+  castOne : cast 1 = 1
+  castMul : ∀ i j, cast (i*j) = cast i * cast j
+  castLe : ∀ {i j}, i ≤ j → cast i ≤ cast j
+  castPos : ∀ {i}, 0 < i → cast i ≠ 0
+
+-- For N uniform words, Z(row) = exp(H(row)/4).
+def RowRoot (cast : Nat → P) (ws : List Word) (Z : Row → P) :=
+  ∀ f, let N := ws.length
+       powerP (Z f) (40*N) * cast ((denominator ws [f])^10) = cast ((N^10)^N)
+
+open Classical in
+noncomputable def scaled (event : Ω → Prop) (t : P) (o : Ω) : P :=
+  if event o then t else 0
+
+-- Outside integral properties, restricted to the functions being used.
+structure IntegralFacts (E : (Ω → P) → P) (prob : (Ω → Prop) → P)
+    (event : Ω → Prop) (t : P) (X : Ω → P) : Prop where
+  indicator : E (scaled event t) = prob event * t
+  monotonicity : (∀ o, scaled event t o ≤ X o) → E (scaled event t) ≤ E X
+
+abbrev Measurement (Ω F : Type) := Ω → List F → Int
+def realized (fs : List (Measurement Ω F)) (o : Ω) := fs.map (fun f => f o)
+def Failure (abs : F → F) (n : Nat) (K r : F) (fs : List (Measurement Ω F)) (o : Ω) :=
+  ¬ separatedData abs n K r (realized fs o)
+def score (n w : Nat) (b a : F) (Z : Row → P) (f : Measurement Ω F) (o : Ω) :=
+  Z (fun x => f o (embed n w b a x))
+
+-- A = exp(J/80). Independent rows or independent offsets are used
+-- through factorization. B supplies a separate upper bound for each row.
+def TailStatement (abs : F → F) (cast : Nat → P) (Ω : Type) : Prop :=
+  ScalarLaws abs → NonnegativeLaws cast →
+  ∀ (n d w : Nat) (b a K r s : F), Scale n d w b a K r s →
+  ∀ (fs : List (Measurement Ω F)), 0 < fs.length →
+  ∀ (E : (Ω → P) → P) (prob : (Ω → Prop) → P) (Z : Row → P)
+    (B : Measurement Ω F → P) (A : P),
+  let ws := words (2*w) d
+  let N := ws.length
+  let z := score n w b a Z
+  let X := fun o => prodP (fun f => z f o) fs
+  A ≠ 0 → powerP (A*A) (40*N) = cast (N^N) → RowRoot cast ws Z →
+  IntegralFacts E prob (Failure abs n K r fs) (A*A) X →
+  E X = prodP (fun f => E (z f)) fs →
+  (∀ f ∈ fs, E (z f) ≤ B f) → prodP B fs ≤ A →
+  prob (Failure abs n K r fs) * A ≤ 1
+
+private theorem denNil (ws : List Word) : denominator ws [] = 1 := by
+  have aux (xs : List Word) : product (xs.map (weight ws [])) = 1 := by
+    induction xs <;> simp_all [weight,product]
+  exact aux ws
+
+private theorem denCons (ws : List Word) (f : Row) (fs : List Row) :
+    denominator ws (f::fs) = denominator ws [f] * denominator ws fs := by
+  have aux (xs : List Word) :
+      product (xs.map (weight ws (f::fs))) =
+      product (xs.map (weight ws [f])) * product (xs.map (weight ws fs)) := by
+    induction xs with
+    | nil => rfl
+    | cons x xs ih =>
+      simp only [List.map_cons, product, ih]
+      simp only [weight,List.map_cons,List.map_nil,product,Nat.mul_one]
+      ac_rfl
+  exact aux ws
+
+private theorem posMult (ws : List Word) (f : Row) (x : Word) (h : x ∈ ws) :
+    0 < mult ws f x := by
+  induction ws with
+  | nil => contradiction
+  | cons y ys ih =>
+    rw [mult,sum,List.map_cons,List.sum_cons]
+    rcases List.mem_cons.mp h with rfl|hy
+    · simp; omega
+    · exact Nat.add_pos_right _ (ih hy)
+
+private theorem posDen (ws : List Word) (fs : List Row) : 0 < denominator ws fs := by
+  induction fs with
+  | nil => rw [denNil]; decide
+  | cons f fs ih =>
+    rw [denCons]
+    apply Nat.mul_pos _ ih
+    have aux (xs : List Word) (sub : xs ⊆ ws) : 0 < product (xs.map (weight ws [f])) := by
+      induction xs with
+      | nil => exact Nat.zero_lt_one
+      | cons x xs ih' =>
+        simp only [List.map_cons,product]
+        apply Nat.mul_pos _ (ih' (fun _ h => sub (List.mem_cons_of_mem _ h)))
+        simpa only [weight,List.map_cons,List.map_nil,product,Nat.mul_one] using
+          posMult ws f x (sub List.mem_cons_self)
+    exact aux ws (fun _ h => h)
+
+variable {cast : Nat → P} (L : NonnegativeLaws cast)
+include L
+private theorem oneLeft (a : P) : 1*a = a := by rw [L.comm,L.one]
+private theorem combine (a b c d : P) : (a*b)*(c*d) = (a*c)*(b*d) := by
+  rw [L.assoc,← L.assoc b,L.comm b c,L.assoc,L.assoc]
+private theorem powerMul (a b : P) (k : Nat) :
+    powerP (a*b) k = powerP a k * powerP b k := by
+  induction k with
+  | zero => exact (L.one 1).symm
+  | succ k ih => rw [powerP,ih,combine L,powerP,powerP]
+
+private theorem jointRoot (ws : List Word) (Z : Row → P) (h : RowRoot cast ws Z)
+    (fs : List Row) :
+    let N := ws.length
+    powerP (prodP Z fs) (40*N) * cast ((denominator ws fs)^10) =
+      cast (((N^fs.length)^10)^N) := by
+  dsimp only
+  induction fs with
+  | nil =>
+    have onePow (k : Nat) : powerP (1 : P) k = 1 := by
+      induction k <;> simp_all only [powerP,L.one]
+    simp only [prodP,onePow,denNil,Nat.one_pow,List.length_nil,Nat.pow_zero,L.castOne,L.one]
+  | cons f fs ih =>
+    rw [prodP,powerMul L,denCons,Nat.mul_pow,L.castMul,combine L,h f,ih,
+      ← L.castMul,List.length_cons,
+      show ws.length^(fs.length+1) = ws.length * ws.length^fs.length from Nat.pow_succ',
+      Nat.mul_pow,Nat.mul_pow]
+
+private theorem prodBound {α : Type} (fs : List α) (f g : α → P)
+    (h : ∀ i ∈ fs, f i ≤ g i) : prodP f fs ≤ prodP g fs := by
+  induction fs with
+  | nil => exact L.refl _
+  | cons i is ih =>
+    exact L.mul (h i List.mem_cons_self) (ih fun j hj => h j (List.mem_cons_of_mem _ hj))
+
+private theorem markov (E : (Ω → P) → P) (prob : (Ω → Prop) → P)
+    (bad : Ω → Prop) (A : P) (X : Ω → P) (ha : A ≠ 0)
+    (facts : IntegralFacts E prob bad (A*A) X)
+    (lower : ∀ o, bad o → A*A ≤ X o) (upper : E X ≤ A) : prob bad * A ≤ 1 := by
+  have h := facts.monotonicity (by
+    intro o
+    unfold scaled
+    split
+    next hb => exact lower o hb
+    next => exact L.least _)
+  rw [facts.indicator,← L.assoc] at h
+  apply L.cancel ha
+  rw [oneLeft L]
+  exact L.trans h upper
+
+omit L in
+theorem collisionTail (magnitude : F → F) (natCast : Nat → P) (space : Type) :
+    TailStatement magnitude natCast space := by
+  intro H laws n d w b a K r s hs fs hm E prob Z B A ws N z X ha root hz facts indep row budget
+  apply markov laws E prob _ A X ha facts
+  · intro o bad
+    let rs := observations n w b a (realized fs o)
+    have failed : ¬ Low d w rs := fun h =>
+      bad (embeddedCollision magnitude H n d w b a K r s hs _ (by simpa [realized] using hm) h)
+    have bound : (denominator ws rs)^10 * N^N ≤ ((N^rs.length)^10)^N :=
+      Nat.le_of_not_gt failed
+    have eq : X o = prodP Z rs := by
+      change prodP (fun f => Z (fun x => f o (embed n w b a x))) fs = _
+      unfold rs observations realized
+      rw [List.map_map]
+      have pm {α β : Type} (g : α → β) (u : β → P) (l : List α) :
+          prodP (fun t => u (g t)) l = prodP u (l.map g) := by
+        induction l <;> simp_all only [List.map_cons,List.map_nil,prodP]
+      exact pm _ _ _
+    have np : 0 < N := by
+      unfold N ws
+      rw [word_count]
+      exact Nat.pow_pos (Nat.mul_pos (by decide) hs.width)
+    rw [eq]
+    apply laws.root (k := 40*N) (by omega)
+    apply laws.cancel (laws.castPos (Nat.pow_pos (n := 10) (posDen ws rs)))
+    rw [root,jointRoot laws ws Z hz,← laws.castMul,Nat.mul_comm (N^N)]
+    exact laws.castLe bound
+  · rw [indep]
+    exact laws.trans (prodBound laws fs _ _ row) budget
+
+#print axioms collisionTail
+end Tail
 end Words
